@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102035">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://raw.githubusercontent.com https://api.github.com; img-src 'self' data:; form-action 'none'; base-uri 'none';">
+<title>8898 · 跨年锁台 | 只读</title>
+<style>
+:root{color-scheme:light;--navy:#102035;--blue:#1768cb;--bg:#f2f5f9;--line:#dce3ed;--muted:#526279;--ink:#172337}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--navy);color:white;padding:calc(16px + env(safe-area-inset-top)) 18px 18px}header>div{max-width:1000px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:23px;margin:0;font-weight:800}.tag{white-space:nowrap;border:1px solid #95bfff;border-radius:20px;padding:5px 10px;color:#bedaff;font-size:13px}main{max-width:1000px;margin:auto;padding:14px}.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;margin:12px 0}.login{max-width:510px;margin:30px auto}.login h2{font-size:21px;margin:0 0 10px}p{line-height:1.5;margin:8px 0}.muted{color:var(--muted);font-size:14px}label{display:block;font-size:15px;font-weight:600;margin:16px 0 7px}
+input,select,button{font:inherit;border:1px solid var(--line);border-radius:10px;min-height:44px}input,select{background:white;color:var(--ink);padding:10px;width:100%;min-width:0}button{background:var(--blue);color:white;padding:10px 14px;font-weight:700;cursor:pointer}button.secondary{background:white;color:var(--blue)}button:disabled{opacity:.55}#unlock{width:100%;margin:12px 0 4px}.error{color:#a22236;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.topline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}.topline h2{margin:0;font-size:19px}.controls{display:flex;gap:8px;flex-wrap:wrap}.status{margin:10px 0;border-left:4px solid #357a4b;padding:8px 10px;background:#e8f6ee;border-radius:7px;font-size:14px;line-height:1.5}.status.stale{border-color:#bc730d;background:#fff1d6}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center}.stat strong{font-size:27px;font-variant-numeric:tabular-nums;display:block}.stat span{font-size:14px;color:var(--muted)}.stat.free strong{color:#228353}.stat.booked strong{color:#b97108}.stat.paid strong{color:#156ac2}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}.filters input{grid-column:1/-1}.group{margin:16px 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center}.group small{font-weight:500;color:var(--muted);font-size:13px}.table-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px}th,td{padding:11px 6px;border-bottom:1px solid #e8edf3;text-align:left;overflow-wrap:anywhere;vertical-align:middle}th{background:#e9eff6;color:#3b4e66;font-weight:700}tbody tr:last-child td{border:0}th:first-child{width:22%}th:nth-child(2){width:27%}th:nth-child(3){width:19%}th:nth-child(4){width:16%}th:nth-child(5){width:16%}td:first-child{font-weight:750}td:nth-child(3),td:nth-child(4){font-variant-numeric:tabular-nums}td:nth-child(5){font-weight:600;font-size:12px}.free-row td:last-child{color:#228353}.booked-row{background:#fff9ed}.booked-row td:last-child{color:#a76a11}.paid-row{background:#edf7ff}.paid-row td:last-child{color:#1768cb}
+@media(min-width:650px){main{padding:20px}.groups{display:grid;grid-template-columns:1fr 1fr;gap:14px}.filters{grid-template-columns:1fr 1fr 2fr}.filters input{grid-column:auto}.group{margin-top:2px}table{font-size:15px}th,td{padding:12px 7px}}
+@media(max-width:355px){main{padding:9px}th,td{padding:9px 4px;font-size:12px}.stat{padding:9px 4px}}
+</style>
+</head><body>
+<header><div><h1>8898 · 跨年锁台</h1><span class="tag">只读查看</span></div></header>
+<main>
+<section class="panel login" id="login">
+<h2>查看实时锁台情况</h2><p class="muted">仅限授权人员查看，不能登记、解锁或修改台位。请向管理员索取 V4.5 版的 V1- 只读访问码。</p>
+<form id="loginForm" autocomplete="off"><label for="code">只读访问码</label><input id="code" type="password" placeholder="V1- 开头的完整访问码" autocapitalize="off" spellcheck="false" autocomplete="off" maxlength="80" required><button id="unlock" type="submit">进入只读页面</button></form>
+<p class="error" id="loginError" role="alert"></p><p class="muted">访问码只用于本机解密，不会上传。请勿输入管理员 A1- 访问码或 GitHub 令牌。</p>
+</section>
+<section id="dashboard" hidden>
+<div class="topline"><h2>12月31日跨年 · 台位情况</h2><div class="controls"><button class="secondary" id="refresh" type="button">刷新</button><button class="secondary" id="logout" type="button">退出</button></div></div>
+<div class="status" id="status" role="status" aria-live="polite">连接中…</div>
+<div class="stats"><div class="stat free"><strong id="freeCount">—</strong><span>空闲</span></div><div class="stat booked"><strong id="bookedCount">—</strong><span>已预定</span></div><div class="stat paid"><strong id="paidCount">—</strong><span>已收款</span></div></div>
+<div class="filters"><select id="zone" aria-label="筛选区域"><option value="">全部区域</option></select><select id="filter" aria-label="筛选状态"><option value="">全部状态</option><option value="free">空闲</option><option value="booked">已预定</option><option value="paid">已收款</option></select><input id="query" type="search" autocomplete="off" placeholder="搜索台号 / 销售姓名" aria-label="搜索台号或销售姓名"></div>
+<div class="groups" id="groups"></div><p class="muted">共58台。打开页面时约15秒检查一次；网络或缓存可能导致延迟，请查看上方最后同步时间。金额为管理员实际登记金额，抵消为原表标准。此页面没有任何修改功能。</p>
+</section>
+</main>
+<script id="core">
+"use strict";
+const groups=["VIP","G区","包间","D区","T区"];
+const ids=[1,2,3,5,6,7,8,9,10,11,12,13,15,16,17];
+const numbered=(p,ns,fee)=>ns.map(n=>({id:p+String(n).padStart(2,"0"),group:p+"区",minimum:fee(n)}));
+const seats=[...[["LV",2980],["普拉达",2980],["古驰",2980],["香奈儿",2980],["889801",1580],["889802",1580],["至尊555",2680],["至尊666",2680],["至尊888",2680],["至尊999",2680]].map(([id,minimum])=>({id,minimum,group:"VIP"})),...numbered("G",[...ids,18],()=>680),{id:"包一",group:"包间",minimum:1280},{id:"包二",group:"包间",minimum:1580},...numbered("D",ids,n=>n<=2?568:n>=15?null:888),...numbered("T",ids,n=>[1,2,16,17].includes(n)?null:568)];
+const seatSet=new Set(seats.map(s=>s.id));
+const enc=new TextEncoder();
+function b64(s){if(typeof s!=="string"||s.length>800000)throw Error("数据格式无效");return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+function viewerSecret(raw){let s=raw.trim();if(!/^V1-[A-Za-z0-9_-]{43}$/.test(s))throw Error("请输入 V1- 开头的完整只读码，不要使用管理员访问码。");return b64(s.slice(3).replace(/-/g,"+").replace(/_/g,"/")+"=")}
+async function viewerKey(raw){if(!globalThis.crypto||!crypto.subtle)throw Error("请使用 HTTPS 页面和支持 WebCrypto 的 Safari 浏览器。");const secret=viewerSecret(raw);try{const k=await crypto.subtle.importKey("raw",secret,"HKDF",false,["deriveKey"]);return await crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc.encode("8898-seat-sync/v1"),info:enc.encode("viewer-encryption")},k,{name:"AES-GCM",length:256},false,["decrypt"])}finally{secret.fill(0)}}
+function validSnapshot(s){
+ if(!s||s.role!=="viewer"||!Number.isSafeInteger(s.revision)||s.revision<0||!s.bookings||typeof s.bookings!=="object"||Array.isArray(s.bookings)||Object.keys(s.bookings).length>58)throw Error("只读档案格式无效");
+ const clean=Object.create(null);
+ for(const [id,b] of Object.entries(s.bookings)){
+  if(!seatSet.has(id)||!b||typeof b.sales!=="string"||b.sales.trim()!==b.sales||!b.sales.length||b.sales.length>120||/[\u0000-\u001f\u007f-\u009f]/.test(b.sales)||typeof b.paid!=="boolean"||b.note!==""||b.paymentMethod!=="未记录"||!Number.isFinite(b.modified))throw Error("只读记录校验失败");
+  const a=b.amount??null;if(a!==null&&(!Number.isSafeInteger(a)||a<0||a>100000000)||b.paid&&!(a>0))throw Error("金额校验失败");
+  clean[id]={sales:b.sales,paid:b.paid,amount:a};
+ }
+ return {revision:s.revision,bookings:clean};
+}
+async function openEnvelope(key,o){if(!o||o.schema!==1||typeof o.viewer!=="string")throw Error("新档案尚未创建或格式错误");const p=b64(o.viewer);if(p.length<29||p.length>500000)throw Error("加密档案大小异常");let clear;try{clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:p.slice(0,12),additionalData:enc.encode("8898-seat-sync/v1/viewer"),tagLength:128},key,p.slice(12))}catch{throw Error("解密失败：只读访问码不正确或云记录已损坏")};return validSnapshot(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(clear)))}
+function state(b){return b?(b.paid?"paid":"booked"):"free"}
+function yuan(a){return a===null||a===undefined?"—":(a/100).toFixed(a%100?2:0)}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let key=null,snapshot=null,busy=false,epoch=0,lastCheck=0,apiNext=0,rawNext=0,source="";
+const raw="https://raw.githubusercontent.com/Zijie0216/Bar8898-Seat-Sync/refs/heads/main/sync-v2.json";
+const api="https://api.github.com/repos/Zijie0216/Bar8898-Seat-Sync/contents/sync-v2.json";
+const pages="https://zijie0216.github.io/Bar8898-Seat-Sync/sync-v2.json";
+const fmt=()=>new Date(lastCheck).toLocaleString("zh-CN",{hour12:false});
+async function readJSON(url,rest=false){const c=new AbortController(),timer=setTimeout(()=>c.abort(),7500);try{const rsp=await fetch(url,{method:"GET",cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:c.signal});if(rsp.status===403||rsp.status===429){const retry=Number(rsp.headers.get("Retry-After")||"0")*1000,reset=Number(rsp.headers.get("X-RateLimit-Reset")||"0")*1000;if(rest)apiNext=Math.max(Date.now()+300000,Date.now()+retry,reset);else rawNext=Math.max(Date.now()+60000,Date.now()+retry,reset)}if(!rsp.ok)throw Error(rsp.status===404?"新档案尚未创建，或发布尚未同步": "联网读取暂不可用（"+rsp.status+"）");const t=await rsp.text();if(t.length>900000)throw Error("数据过大");const j=JSON.parse(t);return rest?JSON.parse(new TextDecoder().decode(b64(j.content.replace(/\s/g,"")))):j}finally{clearTimeout(timer)}}
+async function refresh(){
+ if(!key||busy)return;busy=true;const k=key,turn=epoch;const last=snapshot?.revision??-1;
+ $("refresh").disabled=true;
+ let found=false,lastError="",candidate=null,candidateSource="";
+ const sources=[];
+ if(Date.now()>=rawNext){rawNext=Date.now()+15000;sources.push([raw+"?v="+Math.floor(Date.now()/15000),"快速读取",false])}
+ if(Date.now()>=apiNext){apiNext=Date.now()+75000;sources.push([api+"?ref=main","备用读取",true])}
+ sources.push([pages+"?v="+Math.floor(Date.now()/15000),"网页备份",false]);
+ // Read all due channels concurrently, keep the newest authenticated revision.
+ const results=await Promise.allSettled(sources.map(async ([url,name,rest])=>({snap:await openEnvelope(k,await readJSON(url,rest)),name})));
+ if(turn!==epoch||key!==k){return}
+ for(const result of results){if(result.status==="fulfilled"){const {snap,name}=result.value;if(snap.revision>=last&&(!candidate||snap.revision>candidate.revision)){candidate=snap;candidateSource=name}}else{lastError=result.reason?.message||"连接失败"}}
+ if(candidate){snapshot=candidate;source=candidateSource;lastCheck=Date.now();found=true;render();$("status").className="status";$("status").textContent="已读取 · "+fmt()+" · 版本 "+snapshot.revision+" · "+source}
+ else if(snapshot){$("status").className="status stale";$("status").textContent="同步暂未成功，显示上次资料 · "+fmt()+" · 版本 "+snapshot.revision}
+ else{$("loginError").textContent=lastError||"同步未成功，请检查访问码和网络。";key=null;showLogin()}
+ busy=false;$("refresh").disabled=false;$("unlock").disabled=false;
+}
+function showLogin(){ $("login").hidden=false;$("dashboard").hidden=true;$("groups").replaceChildren();$("code").value=""}
+function render(){
+ if(!snapshot)return;$("login").hidden=true;$("dashboard").hidden=false;$("code").value="";$("loginError").textContent="";
+ const b=snapshot.bookings,paid=Object.values(b).filter(v=>v.paid).length,booked=Object.keys(b).length-paid;
+ $("paidCount").textContent=paid;$("bookedCount").textContent=booked;$("freeCount").textContent=seats.length-paid-booked;
+ const z=$("zone").value,f=$("filter").value,q=$("query").value.trim().toLocaleLowerCase();const root=$("groups");root.replaceChildren();
+ for(const g of groups){if(z&&g!==z)continue;const list=seats.filter(s=>s.group===g&&(!f||state(b[s.id])===f)&&(!q||s.id.toLocaleLowerCase().includes(q)||(b[s.id]?.sales||"").toLocaleLowerCase().includes(q)));if(!list.length)continue;
+  const section=document.createElement("section"),h=document.createElement("h3"),small=document.createElement("small");h.className="group";h.textContent=g;small.textContent=list.length+" 台";h.append(small);section.append(h);
+  const box=document.createElement("div");box.className="table-box";const table=document.createElement("table"),thead=document.createElement("thead"),head=document.createElement("tr");
+  for(const name of ["台号","销售","金额","抵消","状态"]){const th=document.createElement("th");th.textContent=name;head.append(th)}thead.append(head);table.append(thead);
+  const tbody=document.createElement("tbody");
+  for(const s of list){const v=b[s.id],st=state(v),tr=document.createElement("tr");tr.className=st+"-row";for(const value of [s.id,v?.sales||"—",yuan(v?.amount),s.minimum??"抖音",{free:"空闲",booked:"预定",paid:"收款"}[st]]){const td=document.createElement("td");td.textContent=value;tr.append(td)}tbody.append(tr)}table.append(tbody);box.append(table);section.append(box);root.append(section)
+ }
+ if(!root.childElementCount){const p=document.createElement("p");p.className="muted";p.textContent="没有匹配的台位。";root.append(p)}
+}
+for(const g of groups){const opt=document.createElement("option");opt.value=g;opt.textContent=g;$("zone").append(opt)}
+$("loginForm").addEventListener("submit",async ev=>{ev.preventDefault();if(busy||key)return;$("unlock").disabled=true;$("loginError").textContent="正在核对访问码及云端资料…";try{key=await viewerKey($("code").value);$("code").value="";await refresh()}catch(e){key=null;$("loginError").textContent=e.message;$("unlock").disabled=false}});
+$("refresh").addEventListener("click",refresh);
+$("logout").addEventListener("click",()=>{epoch++;key=null;snapshot=null;busy=false;lastCheck=0;source="";$("loginError").textContent="";$("unlock").disabled=false;showLogin()});
+for(const id of ["zone","filter","query"])$(id).addEventListener("input",render);
+setInterval(()=>{if(key&&!document.hidden)refresh()},15000);
+document.addEventListener("visibilitychange",()=>{if(key&&!document.hidden)refresh()});
+</script></body></html>
