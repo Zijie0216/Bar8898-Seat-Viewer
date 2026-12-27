@@ -18,6 +18,7 @@ input,select,button{font:inherit;border:1px solid var(--line);border-radius:10px
 .filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}.filters input{grid-column:1/-1}.group{margin:16px 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center}.group small{font-weight:500;color:var(--muted);font-size:13px}.table-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px}th,td{padding:11px 6px;border-bottom:1px solid #e8edf3;text-align:left;overflow-wrap:anywhere;vertical-align:middle}th{background:#e9eff6;color:#3b4e66;font-weight:700}tbody tr:last-child td{border:0}th:first-child{width:22%}th:nth-child(2){width:27%}th:nth-child(3){width:19%}th:nth-child(4){width:16%}th:nth-child(5){width:16%}td:first-child{font-weight:750}td:nth-child(3),td:nth-child(4){font-variant-numeric:tabular-nums}td:nth-child(5){font-weight:600;font-size:12px}.free-row td:last-child{color:#228353}.booked-row{background:#fff9ed}.booked-row td:last-child{color:#a76a11}.paid-row{background:#edf7ff}.paid-row td:last-child{color:#1768cb}
 @media(min-width:650px){main{padding:20px}.groups{display:grid;grid-template-columns:1fr 1fr;gap:14px}.filters{grid-template-columns:1fr 1fr 2fr}.filters input{grid-column:auto}.group{margin-top:2px}table{font-size:15px}th,td{padding:12px 7px}}
 @media(max-width:355px){main{padding:9px}th,td{padding:9px 4px;font-size:12px}.stat{padding:9px 4px}}
+.amount-summary{margin:10px 0 12px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px}.amount-summary h3{font-size:15px;margin:0 0 10px}.amount-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.amount-cell{min-width:0;padding:9px 5px;border-radius:8px;background:#f2f5f9;text-align:center}.amount-cell strong{display:block;font-size:clamp(14px,3.6vw,21px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.amount-cell span{font-size:12px;color:var(--muted)}.amount-cell.paid strong{color:#156ac2}.amount-cell.pending strong{color:#a76a11}
 </style>
 </head><body>
 <header><div><h1>8898 · 跨年锁台</h1><span class="tag">只读查看</span></div></header>
@@ -31,6 +32,7 @@ input,select,button{font:inherit;border:1px solid var(--line);border-radius:10px
 <div class="topline"><h2>12月31日跨年 · 台位情况</h2><div class="controls"><button class="secondary" id="refresh" type="button">刷新</button><button class="secondary" id="logout" type="button">退出</button></div></div>
 <div class="status" id="status" role="status" aria-live="polite">连接中…</div>
 <div class="stats"><div class="stat free"><strong id="freeCount">—</strong><span>空闲</span></div><div class="stat booked"><strong id="bookedCount">—</strong><span>已预定</span></div><div class="stat paid"><strong id="paidCount">—</strong><span>已收款</span></div></div>
+<section class="amount-summary" aria-label="统计金额"><h3>统计金额（全部台位）</h3><div class="amount-grid" aria-live="polite"><div class="amount-cell"><span>登记合计</span><strong id="totalAmount">—</strong></div><div class="amount-cell paid"><span>已收款</span><strong id="paidAmount">—</strong></div><div class="amount-cell pending"><span>未收款</span><strong id="pendingAmount">—</strong></div></div><p class="muted">未填写金额的台位不计入合计，以管理员登记为准。</p></section>
 <div class="filters"><select id="zone" aria-label="筛选区域"><option value="">全部区域</option></select><select id="filter" aria-label="筛选状态"><option value="">全部状态</option><option value="free">空闲</option><option value="booked">已预定</option><option value="paid">已收款</option></select><input id="query" type="search" autocomplete="off" placeholder="搜索台号 / 销售姓名" aria-label="搜索台号或销售姓名"></div>
 <div class="groups" id="groups"></div><p class="muted">共58台。打开页面时约15秒检查一次；网络或缓存可能导致延迟，请查看上方最后同步时间。金额为管理员实际登记金额，抵消为原表标准。此页面没有任何修改功能。</p>
 </section>
@@ -58,6 +60,7 @@ function validSnapshot(s){
 }
 async function openEnvelope(key,o){if(!o||o.schema!==1||typeof o.viewer!=="string")throw Error("新档案尚未创建或格式错误");const p=b64(o.viewer);if(p.length<29||p.length>500000)throw Error("加密档案大小异常");let clear;try{clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:p.slice(0,12),additionalData:enc.encode("8898-seat-sync/v1/viewer"),tagLength:128},key,p.slice(12))}catch{throw Error("解密失败：只读访问码不正确或云记录已损坏")};return validSnapshot(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(clear)))}
 function state(b){return b?(b.paid?"paid":"booked"):"free"}
+function amountSummary(bookings){let total=0,paid=0;for(const b of Object.values(bookings)){const amount=b.amount??0;total+=amount;if(b.paid)paid+=amount}return {total,paid,pending:total-paid}}
 function yuan(a){return a===null||a===undefined?"—":(a/100).toFixed(a%100?2:0)}
 </script>
 <script>
@@ -91,6 +94,7 @@ function render(){
  if(!snapshot)return;$("login").hidden=true;$("dashboard").hidden=false;$("code").value="";$("loginError").textContent="";
  const b=snapshot.bookings,paid=Object.values(b).filter(v=>v.paid).length,booked=Object.keys(b).length-paid;
  $("paidCount").textContent=paid;$("bookedCount").textContent=booked;$("freeCount").textContent=seats.length-paid-booked;
+ const sums=amountSummary(b);$("totalAmount").textContent="¥"+yuan(sums.total);$("paidAmount").textContent="¥"+yuan(sums.paid);$("pendingAmount").textContent="¥"+yuan(sums.pending);
  const z=$("zone").value,f=$("filter").value,q=$("query").value.trim().toLocaleLowerCase();const root=$("groups");root.replaceChildren();
  for(const g of groups){if(z&&g!==z)continue;const list=seats.filter(s=>s.group===g&&(!f||state(b[s.id])===f)&&(!q||s.id.toLocaleLowerCase().includes(q)||(b[s.id]?.sales||"").toLocaleLowerCase().includes(q)));if(!list.length)continue;
   const section=document.createElement("section"),h=document.createElement("h3"),small=document.createElement("small");h.className="group";h.textContent=g;small.textContent=list.length+" 台";h.append(small);section.append(h);
@@ -109,3 +113,4 @@ for(const id of ["zone","filter","query"])$(id).addEventListener("input",render)
 setInterval(()=>{if(key&&!document.hidden)refresh()},15000);
 document.addEventListener("visibilitychange",()=>{if(key&&!document.hidden)refresh()});
 </script></body></html>
+
