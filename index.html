@@ -34,7 +34,7 @@ input,select,button{font:inherit;border:1px solid var(--line);border-radius:10px
 <div class="stats"><div class="stat free"><strong id="freeCount">—</strong><span>空闲</span></div><div class="stat booked"><strong id="bookedCount">—</strong><span>已预定</span></div><div class="stat paid"><strong id="paidCount">—</strong><span>已收款</span></div></div>
 <section class="amount-summary" aria-label="统计金额"><h3>统计金额（全部台位）</h3><div class="amount-grid" aria-live="polite"><div class="amount-cell"><span>登记合计</span><strong id="totalAmount">—</strong></div><div class="amount-cell paid"><span>已收款</span><strong id="paidAmount">—</strong></div><div class="amount-cell pending"><span>未收款</span><strong id="pendingAmount">—</strong></div></div><p class="muted">未填写金额的台位不计入合计，以管理员登记为准。</p></section>
 <div class="filters"><select id="zone" aria-label="筛选区域"><option value="">全部区域</option></select><select id="filter" aria-label="筛选状态"><option value="">全部状态</option><option value="free">空闲</option><option value="booked">已预定</option><option value="paid">已收款</option></select><input id="query" type="search" autocomplete="off" placeholder="搜索台号 / 销售姓名" aria-label="搜索台号或销售姓名"></div>
-<div class="groups" id="groups"></div><p class="muted">共58台。打开页面时约15秒检查一次；网络或缓存可能导致延迟，请查看上方最后同步时间。金额为管理员实际登记金额，抵消为原表标准。此页面没有任何修改功能。</p>
+<div class="groups" id="groups"></div><p class="muted">共58台。打开页面时约15秒检查一次；回到页面或点击刷新会主动核对各通道（遵守网络限流）。请查看上方版本与核对时间，云端发布及网络可能导致延迟。金额为管理员实际登记金额，抵消为原表标准。此页面没有任何修改功能。</p>
 </section>
 </main>
 <script id="core">
@@ -66,28 +66,62 @@ function yuan(a){return a===null||a===undefined?"—":(a/100).toFixed(a%100?2:0)
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
-let key=null,snapshot=null,busy=false,epoch=0,lastCheck=0,apiNext=0,rawNext=0,source="";
+let key=null,snapshot=null,busy=false,epoch=0,lastCheck=0,lastChanged=0,apiNext=0,rawNext=0,apiBlockedUntil=0,rawBlockedUntil=0,source="",lastManual=0,queued=false;
 const raw="https://raw.githubusercontent.com/Zijie0216/Bar8898-Seat-Sync/refs/heads/main/sync-v2.json";
 const api="https://api.github.com/repos/Zijie0216/Bar8898-Seat-Sync/contents/sync-v2.json";
 const pages="https://zijie0216.github.io/Bar8898-Seat-Sync/sync-v2.json";
-const fmt=()=>new Date(lastCheck).toLocaleString("zh-CN",{hour12:false});
-async function readJSON(url,rest=false){const c=new AbortController(),timer=setTimeout(()=>c.abort(),7500);try{const rsp=await fetch(url,{method:"GET",cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:c.signal});if(rsp.status===403||rsp.status===429){const retry=Number(rsp.headers.get("Retry-After")||"0")*1000,reset=Number(rsp.headers.get("X-RateLimit-Reset")||"0")*1000;if(rest)apiNext=Math.max(Date.now()+300000,Date.now()+retry,reset);else rawNext=Math.max(Date.now()+60000,Date.now()+retry,reset)}if(!rsp.ok)throw Error(rsp.status===404?"新档案尚未创建，或发布尚未同步": "联网读取暂不可用（"+rsp.status+"）");const t=await rsp.text();if(t.length>900000)throw Error("数据过大");const j=JSON.parse(t);return rest?JSON.parse(new TextDecoder().decode(b64(j.content.replace(/\s/g,"")))):j}finally{clearTimeout(timer)}}
-async function refresh(){
- if(!key||busy)return;busy=true;const k=key,turn=epoch;const last=snapshot?.revision??-1;
- $("refresh").disabled=true;
- let found=false,lastError="",candidate=null,candidateSource="";
+const fmt=(time=lastCheck)=>new Date(time).toLocaleString("zh-CN",{hour12:false});
+function freshUrl(base,rest=false){return base+(rest?"?ref=main&":"?")+"v="+Date.now()+"-"+Math.random().toString(36).slice(2,8)}
+async function readJSON(url,kind){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),7500);
+ try {
+  const rsp=await fetch(url,{method:"GET",cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:c.signal});
+  if(rsp.status===403||rsp.status===429){
+   const retry=Number(rsp.headers.get("Retry-After")||"0")*1000||0,reset=Number(rsp.headers.get("X-RateLimit-Reset")||"0")*1000||0;
+   if(kind==="api")apiBlockedUntil=Math.max(Date.now()+300000,Date.now()+retry,reset);
+   if(kind==="raw")rawBlockedUntil=Math.max(Date.now()+60000,Date.now()+retry,reset);
+  }
+  if(!rsp.ok)throw Error(rsp.status===404?"档案尚未发布": "HTTP "+rsp.status);
+  const t=await rsp.text();if(t.length>900000)throw Error("数据过大");const j=JSON.parse(t);
+  return kind==="api"?JSON.parse(new TextDecoder().decode(b64(j.content.replace(/\s/g,"")))):j
+ }finally{clearTimeout(timer)}
+}
+function statusText(changed,details){
+ $("status").className="status";
+ $("status").textContent=(changed?"已同步新记录":"已核对，版本未变化")+" · 版本 "+snapshot.revision+" · "+source+" · 核对 "+fmt()+" · 本次页面版本更新 "+fmt(lastChanged)+(details?" · "+details:"");
+}
+async function refresh(manual=false){
+ if(!key)return;
+ const now=Date.now(),force=manual===true&&now-lastManual>=10000;
+ if(busy){if(force)queued=true;return}
+ if(force)lastManual=now;
+ busy=true;const k=key,turn=epoch;let verified=false,changed=false,errors=[],stale=0;
+ $("refresh").disabled=true; if(snapshot)$("status").textContent="正在核对最新锁台数据 · 当前版本 "+snapshot.revision;
  const sources=[];
- if(Date.now()>=rawNext){rawNext=Date.now()+15000;sources.push([raw+"?v="+Math.floor(Date.now()/15000),"快速读取",false])}
- if(Date.now()>=apiNext){apiNext=Date.now()+75000;sources.push([api+"?ref=main","备用读取",true])}
- sources.push([pages+"?v="+Math.floor(Date.now()/15000),"网页备份",false]);
- // Read all due channels concurrently, keep the newest authenticated revision.
- const results=await Promise.allSettled(sources.map(async ([url,name,rest])=>({snap:await openEnvelope(k,await readJSON(url,rest)),name})));
- if(turn!==epoch||key!==k){return}
- for(const result of results){if(result.status==="fulfilled"){const {snap,name}=result.value;if(snap.revision>=last&&(!candidate||snap.revision>candidate.revision)){candidate=snap;candidateSource=name}}else{lastError=result.reason?.message||"连接失败"}}
- if(candidate){snapshot=candidate;source=candidateSource;lastCheck=Date.now();found=true;render();$("status").className="status";$("status").textContent="已读取 · "+fmt()+" · 版本 "+snapshot.revision+" · "+source}
- else if(snapshot){$("status").className="status stale";$("status").textContent="同步暂未成功，显示上次资料 · "+fmt()+" · 版本 "+snapshot.revision}
- else{$("loginError").textContent=lastError||"同步未成功，请检查访问码和网络。";key=null;showLogin()}
- busy=false;$("refresh").disabled=false;$("unlock").disabled=false;
+ if(now>=rawBlockedUntil&&(force||now>=rawNext)){rawNext=now+15000;sources.push([freshUrl(raw),"快速读取","raw"])}
+ if(now>=apiBlockedUntil&&(force||now>=apiNext)){apiNext=now+75000;sources.push([freshUrl(api,true),"备用读取","api"])}
+ sources.push([freshUrl(pages),"网页备份","pages"]);
+ const own=()=>turn===epoch&&key===k;
+ try {
+  await Promise.allSettled(sources.map(async ([url,name,kind])=>{
+   try{
+    const snap=await openEnvelope(k,await readJSON(url,kind));
+    if(!own())return;
+    if(snapshot&&snap.revision<snapshot.revision){stale++;return}
+    verified=true;lastCheck=Date.now();
+    if(!snapshot||snap.revision>snapshot.revision){
+      snapshot=snap;source=name;lastChanged=lastCheck;changed=true;render();
+    }
+    statusText(changed,"");
+   }catch(e){if(own())errors.push(name+"："+(e?.name==="AbortError"?"超时":e?.message||"连接失败"))}
+  }));
+  if(!own())return;
+  if(verified){statusText(changed,errors.length||stale?"部分通道延迟，已保留最新核验版本":"")}
+  else if(snapshot){$("status").className="status stale";$("status").textContent="未能核验新记录，显示上次版本 "+snapshot.revision+" · 最后成功核对 "+fmt()+(errors.length?" · "+errors.join("；"):stale?" · 数据源仍在同步":"")}
+  else{$("loginError").textContent=errors.join("；")||"同步未成功，请检查只读访问码和网络。";key=null;showLogin()}
+ }finally{
+  if(turn===epoch){busy=false;$("refresh").disabled=false;$("unlock").disabled=false;const again=queued;queued=false;if(again&&key)refresh(true)}
+ }
 }
 function showLogin(){ $("login").hidden=false;$("dashboard").hidden=true;$("groups").replaceChildren();$("code").value=""}
 function render(){
@@ -107,10 +141,14 @@ function render(){
 }
 for(const g of groups){const opt=document.createElement("option");opt.value=g;opt.textContent=g;$("zone").append(opt)}
 $("loginForm").addEventListener("submit",async ev=>{ev.preventDefault();if(busy||key)return;$("unlock").disabled=true;$("loginError").textContent="正在核对访问码及云端资料…";try{key=await viewerKey($("code").value);$("code").value="";await refresh()}catch(e){key=null;$("loginError").textContent=e.message;$("unlock").disabled=false}});
-$("refresh").addEventListener("click",refresh);
-$("logout").addEventListener("click",()=>{epoch++;key=null;snapshot=null;busy=false;lastCheck=0;source="";$("loginError").textContent="";$("unlock").disabled=false;showLogin()});
+$("refresh").addEventListener("click",()=>refresh(true));
+$("logout").addEventListener("click",()=>{epoch++;key=null;snapshot=null;busy=false;queued=false;lastCheck=0;lastChanged=0;lastManual=0;source="";rawNext=0;apiNext=0;$("loginError").textContent="";$("unlock").disabled=false;showLogin()});
 for(const id of ["zone","filter","query"])$(id).addEventListener("input",render);
 setInterval(()=>{if(key&&!document.hidden)refresh()},15000);
-document.addEventListener("visibilitychange",()=>{if(key&&!document.hidden)refresh()});
+document.addEventListener("visibilitychange",()=>{if(key&&!document.hidden)refresh(true)});
+window.addEventListener("pageshow",()=>{if(key)refresh(true)});
+window.addEventListener("focus",()=>{if(key&&!document.hidden)refresh(true)});
+window.addEventListener("online",()=>{if(key)refresh(true)});
 </script></body></html>
+
 
